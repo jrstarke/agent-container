@@ -28,6 +28,7 @@
 - **test_dnsmasq_ipset_sync.sh** – Static checks that `init-firewall.sh` runs dnsmasq (loopback-only, with a watchdog) to keep the `allowed-domains` ipset in sync as CDN IPs rotate.
 - **test_allow_domain.sh** – Runs `allow-domain.sh` against stub dig/ipset and a fake daemonizing dnsmasq; checks config update, IP seeding, restart with original args, input validation, and wiring.
 - **test_pr_image_push_check.sh** – Static check that `docker.yml` publishes `sha-<head>` images for same-repo pull requests (built from the PR head) but keeps fork PRs build-only.
+- **test_tailscale_domain_check.sh** – Static check that `init-firewall.sh` allowlists `tailscale.com` in `DEFAULT_DOMAINS` and still writes per-domain dnsmasq ipset entries (covering subdomains like `controlplane.` and `derpN.`).
 - **test/** – Container smoke tests (e.g. verifying the `claude` binary works).
 - **AGENTS.md** – This high-level description of the workspace layout.
 
