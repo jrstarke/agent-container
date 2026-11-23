@@ -29,6 +29,7 @@
 - **test_allow_domain.sh** – Runs `allow-domain.sh` against stub dig/ipset and a fake daemonizing dnsmasq; checks config update, IP seeding, restart with original args, input validation, and wiring.
 - **test_pr_image_push_check.sh** – Static check that `docker.yml` publishes `sha-<head>` images for same-repo pull requests (built from the PR head) but keeps fork PRs build-only.
 - **test_tailscale_domain_check.sh** – Static check that `init-firewall.sh` allowlists `tailscale.com` in `DEFAULT_DOMAINS` and still writes per-domain dnsmasq ipset entries (covering subdomains like `controlplane.` and `derpN.`).
+- **test_publish_url_check.sh** – Static check that `AGENTS.md.container` tells agents to share `$PUBLISH_URL` when set, keeping the `http://localhost:$PUBLISH_PORT` fallback and the `0.0.0.0:$PUBLISH_PORT` bind.
 - **test/** – Container smoke tests (e.g. verifying the `claude` binary works).
 - **AGENTS.md** – This high-level description of the workspace layout.
 
