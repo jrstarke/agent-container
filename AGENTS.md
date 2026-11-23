@@ -31,6 +31,7 @@
 - **test_allow_domain.sh** – Runs `allow-domain.sh` against stub dig/ipset and a fake daemonizing dnsmasq; checks config update, IP seeding, restart with original args, input validation, and wiring.
 - **test_pr_image_push_check.sh** – Static check that `docker.yml` publishes `sha-<head>` images for same-repo pull requests (built from the PR head) but keeps fork PRs build-only.
 - **test_gh_token_check.sh** – Checks `run.sh` takes `GH_TOKEN` from the host env, else the macOS Keychain item `agent-container-github-token`, and passes it to docker without exposing it (the entrypoint's git wiring is covered by `test/gh_token_git_test.sh`).
+- **test_publish_url_check.sh** – Static check that `AGENTS.md.container` tells agents to share `$PUBLISH_URL` when set, keeping the `http://localhost:$PUBLISH_PORT` fallback and the `0.0.0.0:$PUBLISH_PORT` bind.
 - **test/** – Container smoke tests (e.g. verifying the `claude` binary works).
 - **AGENTS.md** – This high-level description of the workspace layout.
 
