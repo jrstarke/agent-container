@@ -228,6 +228,24 @@ iptables -A OUTPUT -m state --state ESTABLISHED,RELATED -j ACCEPT
 
 iptables -A OUTPUT -m set --match-set allowed-domains dst -j ACCEPT
 
+# Optional egress exemption for a same-Pod sidecar (e.g. Tailscale), which
+# shares this network namespace and so is subject to these rules, but dials
+# IPs the allowlist can't know (DERP relays by IP, ACME/Let's Encrypt).
+# SIDECAR_EGRESS_UID names the sidecar's numeric uid; only its outbound
+# tcp/443 is exempted. It must not be root or the agent's own user, or the
+# exemption would open the firewall to the agent.
+if [ -n "${SIDECAR_EGRESS_UID:-}" ]; then
+    APPUSER_UID=$(id -u appuser)
+    if [[ ! "$SIDECAR_EGRESS_UID" =~ ^[0-9]+$ ]] \
+        || [ "$SIDECAR_EGRESS_UID" -eq 0 ] \
+        || [ "$SIDECAR_EGRESS_UID" -eq "$APPUSER_UID" ]; then
+        echo "ERROR: SIDECAR_EGRESS_UID must be a numeric uid other than 0 and appuser ($APPUSER_UID), got '$SIDECAR_EGRESS_UID'"
+        exit 1
+    fi
+    echo "Allowing tcp/443 egress for sidecar uid $SIDECAR_EGRESS_UID"
+    iptables -A OUTPUT -p tcp --dport 443 -m owner --uid-owner "$SIDECAR_EGRESS_UID" -j ACCEPT
+fi
+
 iptables -A OUTPUT -j REJECT --reject-with icmp-admin-prohibited
 
 echo "Firewall configuration complete"
