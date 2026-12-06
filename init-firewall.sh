@@ -111,6 +111,27 @@ $LOCAL_DOMAINS"
     fi
 fi
 
+# EXTRA_ALLOWED_DOMAINS: comma- or whitespace-separated domains from the
+# container's environment (e.g. set in a Pod spec), for deployment-specific
+# access without baking domains into the image. Each entry is written into the
+# dnsmasq config below, so it must look like a hostname.
+if [ -n "${EXTRA_ALLOWED_DOMAINS:-}" ]; then
+    echo "Reading extra allowed domains from EXTRA_ALLOWED_DOMAINS"
+    EXTRA_DOMAINS=$(echo "$EXTRA_ALLOWED_DOMAINS" | tr ', ' '\n\n' | collect_domains || true)
+    while read -r extra; do
+        [ -z "$extra" ] && continue
+        if [[ ! "$extra" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ ]] || [[ "$extra" == *..* ]]; then
+            echo "ERROR: invalid domain in EXTRA_ALLOWED_DOMAINS: '$extra'"
+            exit 1
+        fi
+    done <<< "$EXTRA_DOMAINS"
+    echo "Extra domains read: $EXTRA_DOMAINS"
+    if [ -n "$EXTRA_DOMAINS" ]; then
+        ALL_DOMAINS="$ALL_DOMAINS
+$EXTRA_DOMAINS"
+    fi
+fi
+
 if [ -n "$ALL_DOMAINS" ]; then
     DOMAINS=$(echo "$ALL_DOMAINS" | sort -u)
 else
