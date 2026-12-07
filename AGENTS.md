@@ -3,7 +3,7 @@
 - **init-firewall.sh** – Bash script that sets up iptables/ipset firewall rules and resolves allowed domains.
 - **allowed-domains** – Optional file where project-specific domains can be listed to extend the default list.
 - **allowed-domains.local** – Gitignored counterpart for host/user-specific domains that shouldn't be committed.
-- **EXTRA_ALLOWED_DOMAINS** – Environment variable (comma/whitespace-separated hostnames) merged into the allowlist at firewall init; for per-deployment domains (e.g. set in a Pod spec) without editing the image or a file.
+- **EXTRA_ALLOWED_DOMAINS** – Environment variable (comma/whitespace-separated hostnames) merged into the allowlist at firewall init; every domain source is validated as a hostname before it reaches the dnsmasq config.
 - **SIDECAR_EGRESS_UID** – Environment variable naming a same-Pod sidecar's numeric uid; its outbound tcp/443 is exempted from the firewall (never root or appuser).
 - **run.sh** – Helper script used to rebuild the container when changes are made.
 - **Dockerfile** – Docker build instructions for the sandbox image.
@@ -33,8 +33,8 @@
 - **test_allow_domain.sh** – Runs `allow-domain.sh` against stub dig/ipset and a fake daemonizing dnsmasq; checks config update, IP seeding, restart with original args, input validation, and wiring.
 - **test_pr_image_push_check.sh** – Static check that `docker.yml` publishes `sha-<head>` images for same-repo pull requests (built from the PR head) but keeps fork PRs build-only.
 - **test_gh_token_check.sh** – Checks `run.sh` takes `GH_TOKEN` from the host env, else the macOS Keychain item `agent-container-github-token`, and passes it to docker without exposing it (the entrypoint's git wiring is covered by `test/gh_token_git_test.sh`).
-- **test_extra_domains_check.sh** – Runs the `EXTRA_ALLOWED_DOMAINS` parsing/validation block of `init-firewall.sh` and checks wiring.
-- **test_sidecar_egress_check.sh** – Static check of the `SIDECAR_EGRESS_UID` exemption (guards, rule before the final REJECT).
+- **test_extra_domains_check.sh** – Runs the real `collect_domains`/`parse_extra_domains` from `init-firewall.sh` against valid and hostile input for every domain source (files and `EXTRA_ALLOWED_DOMAINS`).
+- **test_sidecar_egress_check.sh** – Runs the real `validate_sidecar_egress_uid` guard (with `id` stubbed) and statically checks it runs before the firewall is flushed and the exemption precedes the final REJECT.
 - **test_publish_url_check.sh** – Static check that `AGENTS.md.container` tells agents to share `$PUBLISH_URL` when set, keeping the `http://localhost:$PUBLISH_PORT` fallback and the `0.0.0.0:$PUBLISH_PORT` bind.
 - **test/** – Container smoke tests (e.g. verifying the `claude` binary works).
 - **AGENTS.md** – This high-level description of the workspace layout.
