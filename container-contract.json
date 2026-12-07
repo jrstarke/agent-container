@@ -11,7 +11,8 @@
       { "name": "HOST_WORKSPACE", "purpose": "informational, defaults to /workspace via the image's own ENV; override only if the launcher mounts /workspace from a host-relative path tools should report" },
       { "name": "EXTRA_ALLOWED_DOMAINS", "purpose": "comma- or whitespace-separated hostnames merged into the firewall allowlist by init-firewall.sh (same effect as /workspace/allowed-domains); an invalid entry aborts startup" },
       { "name": "SIDECAR_EGRESS_UID", "purpose": "numeric uid of a same-Pod sidecar (e.g. Tailscale) whose outbound tcp/443 init-firewall.sh exempts from the egress firewall; must not be 0 or appuser's uid, or startup aborts. The sidecar must run as that uid and must not expose proxies or other services the agent could drive" },
-      { "name": "PUBLISH_URL", "purpose": "if set, the URL agents give the user for the service listening on PUBLISH_PORT, in place of http://localhost:$PUBLISH_PORT (e.g. a tailnet URL fronting the Pod)" }
+      { "name": "PUBLISH_URL", "purpose": "if set, the URL agents give the user for the service listening on PUBLISH_PORT, in place of http://localhost:$PUBLISH_PORT (e.g. a tailnet URL fronting the Pod)" },
+      { "name": "POD_NAMESPACE", "purpose": "Kubernetes launchers: the Pod's namespace (downward API, metadata.namespace), so agents can give the user a complete kubectl command when a domain needs allowing; unset under Docker" }
     ]
   },
   "mounts": {

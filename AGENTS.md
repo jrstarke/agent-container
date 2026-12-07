@@ -33,6 +33,7 @@
 - **test_extra_domains_check.sh** – Runs the real `collect_domains`/`parse_extra_domains` from `init-firewall.sh` against valid and hostile input for every domain source (files and `EXTRA_ALLOWED_DOMAINS`).
 - **test_sidecar_egress_check.sh** – Runs the real `validate_sidecar_egress_uid` guard (with `id` stubbed) and statically checks it runs before the firewall is flushed and the exemption precedes the final REJECT.
 - **test_publish_url_check.sh** – Static check that `AGENTS.md.container` tells agents to share `$PUBLISH_URL` when set, keeping the `http://localhost:$PUBLISH_PORT` fallback and the `0.0.0.0:$PUBLISH_PORT` bind.
+- **test_allow_domain_docs_check.sh** – Static check that `AGENTS.md.container` gives agents both the `docker exec` and the `kubectl exec -c app` form of the allow-domain command, chosen by `$KUBERNETES_SERVICE_HOST`.
 - **test/** – Container smoke tests (e.g. verifying the `claude` binary works).
 - **AGENTS.md** – This high-level description of the workspace layout.
 
