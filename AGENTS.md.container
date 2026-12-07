@@ -11,12 +11,12 @@ You are running inside an isolated Docker container with restricted network acce
 
 ## Allowed Domains
 
-The allowlist has two sources:
+The allowlist has these sources:
 
 - **Baked-in defaults** — see `DEFAULT_DOMAINS` in `/usr/local/bin/init-firewall.sh`. Currently includes things like the npm registry, Anthropic's API, opencode.ai, sentry.io, nodejs.org, and a few Google API hosts.
 - **Project-specific extras** — `/workspace/allowed-domains`, one domain per line. This is the supported way a project extends access, and is read fresh each time the firewall initializes.
 - **Local-only extras** — `/workspace/allowed-domains.local`, same format, but gitignored — for a host/user-specific domain (e.g. a private API gateway) that shouldn't be committed.
-- **Deployment extras** — the `EXTRA_ALLOWED_DOMAINS` environment variable (comma- or space-separated), set by whoever launches the container (e.g. a Pod spec). Read at firewall init like the files above.
+- **Deployment extras** — the `EXTRA_ALLOWED_DOMAINS` environment variable (comma- or space-separated), set by whoever launches the container (e.g. a Pod spec). Read at firewall init like the files above. Where a launcher sets it, prefer asking the user to change that launcher config over editing `/workspace/allowed-domains`.
 
 GitHub's published API/web/git IP ranges are always allowed (fetched live from `api.github.com/meta` at startup), and the host's local network plus `host.docker.internal` are reachable too.
 
