@@ -21,6 +21,10 @@ GitHub's published API/web/git IP ranges are always allowed (fetched live from `
 
 If you're unsure whether a domain is allowed, just try it rather than assuming.
 
+## Before Opening a Pull Request
+
+Before you open a PR for changes you made, run the `code-review` skill at **high** effort on them (for example `/code-review high`, on the branch's diff against its base) and deal with what it finds: fix real findings, and tell the user about any you decided not to fix and why. Open the PR after that, and say in its description that the review was done. Use a higher level (`max`, `ultra`) only if the user asks for one. If the skill isn't available in this session, say so rather than skipping the review silently.
+
 ## If You Need Something Else
 
 If a task needs a domain that isn't covered, don't try to work around the firewall silently — surface it to the user and pick one of these, depending on urgency:
