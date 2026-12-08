@@ -25,6 +25,7 @@
 - **test_publish_port_check.sh** – Checks `run.sh` picks a free random port in 49152–65535 per run, publishes it on host loopback, and passes it in as `PUBLISH_PORT`.
 - **test_review_docs_check.sh** – Checks the container agent instructions ask for a `code-review` at high effort before opening a PR.
 - **test_gitlab_check.sh** – Checks `glab` is installed and `gitlab.com` is a default allowed domain.
+- **test/gitlab_token_git_test.sh** – Docker test: with `GITLAB_TOKEN` (and optional `GITLAB_HOST`) set, git gets the token via a credential helper and SSH-style remotes for that host resolve to HTTPS; nothing is configured without it.
 - **test_statusline_check.sh** – Renders sample status line payloads through `statusline.sh` and checks the Dockerfile installs it as the Claude Code `statusLine`.
 - **test_dnsmasq_ipset_sync.sh** – Static checks that `init-firewall.sh` runs dnsmasq (loopback-only, with a watchdog) to keep the `allowed-domains` ipset in sync as CDN IPs rotate.
 - **test_allow_domain.sh** – Runs `allow-domain.sh` against stub dig/ipset and a fake daemonizing dnsmasq; checks config update, IP seeding, restart with original args, input validation, and wiring.
