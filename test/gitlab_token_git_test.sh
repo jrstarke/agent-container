@@ -14,9 +14,15 @@ run() { docker run -d --rm --cap-add=NET_ADMIN --cap-add=NET_RAW "$@" agent-cont
 cid=$(run -e GITLAB_TOKEN=glpat-test-123)
 host=$(run -e GITLAB_TOKEN=glpat-test-123 -e GITLAB_HOST=git.example.com)
 plain=$(run)
-cleanup() { docker stop "$cid" "$host" "$plain" > /dev/null 2>&1 || true; }
+sch=$(run -e GITLAB_TOKEN=glpat-test-123 -e GITLAB_HOST=https://git.example.com:8443/)
+cleanup() { docker stop "$cid" "$host" "$plain" "$sch" > /dev/null 2>&1 || true; }
 trap cleanup EXIT
-sleep 2
+# Entrypoint runs the firewall init (network fetches) before the git setup and
+# only then parks in `sleep infinity`; wait for that rather than a fixed delay.
+for c in "$cid" "$host" "$plain" "$sch"; do
+  for _ in $(seq 60); do docker exec "$c" pgrep -x sleep >/dev/null 2>&1 && break; sleep 1; done
+  docker exec "$c" pgrep -x sleep >/dev/null 2>&1 || { echo "FAIL: $c never became ready"; exit 1; }
+done
 
 fail=0
 check() { if [ "$2" = "$3" ]; then echo "PASS: $1"; else echo "FAIL: $1 (got '$2', want '$3')"; fail=1; fi; }
@@ -33,5 +39,7 @@ check "GITLAB_HOST: credential for that host" "$(cred "$host" git.example.com)" 
 check "GITLAB_HOST: git@ remote rewritten" "$(url "$host" git@git.example.com:o/r.git)" "https://git.example.com/o/r.git"
 check "GITLAB_HOST: gitlab.com is not rewritten" "$(url "$host" git@gitlab.com:o/r.git)" "git@gitlab.com:o/r.git"
 
+check "GITLAB_HOST with scheme and port: credential for host:port" "$(cred "$sch" git.example.com:8443)" "password=glpat-test-123"
+check "GITLAB_HOST with scheme and port: git@ remote rewritten" "$(url "$sch" git@git.example.com:o/r.git)" "https://git.example.com:8443/o/r.git"
 check "without GITLAB_TOKEN, remotes are not rewritten" "$(url "$plain" git@gitlab.com:o/r.git)" "git@gitlab.com:o/r.git"
 exit $fail

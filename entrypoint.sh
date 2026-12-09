@@ -45,14 +45,23 @@ fi
 # are rewritten to HTTPS. The host is gitlab.com unless GITLAB_HOST names a
 # self-hosted instance (which must also be allowlisted in the firewall).
 if [ -n "${GITLAB_TOKEN:-}" ]; then
+  # glab accepts GITLAB_HOST with a scheme or a port; normalize the same way
+  # (HTTPS URLs keep the port, SSH-style remotes match on the bare name).
   gl_host="${GITLAB_HOST:-gitlab.com}"
-  if [[ "$gl_host" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ ]]; then
+  gl_host="${gl_host#http://}"; gl_host="${gl_host#https://}"; gl_host="${gl_host%/}"
+  if [[ "$gl_host" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?$ ]]; then
+    gl_name="${gl_host%%:*}"
+    # Empty output when the variable is missing (e.g. a later exec that
+    # doesn't pass it), so git falls through instead of sending a blank password.
     gosu appuser git config --global --replace-all credential."https://$gl_host".helper \
-      '!f() { if [ "$1" = get ]; then echo username=oauth2; echo "password=$GITLAB_TOKEN"; fi; }; f'
-    gosu appuser git config --global --replace-all url."https://$gl_host/".insteadOf "git@$gl_host:"
-    gosu appuser git config --global --add url."https://$gl_host/".insteadOf "ssh://git@$gl_host/"
+      '!f() { if [ "$1" = get ] && [ -n "$GITLAB_TOKEN" ]; then echo username=oauth2; echo "password=$GITLAB_TOKEN"; fi; }; f'
+    # Idempotent: clear before adding, so a persisted ~/.gitconfig doesn't
+    # accumulate duplicates.
+    gosu appuser git config --global --unset-all url."https://$gl_host/".insteadOf || true
+    gosu appuser git config --global --add url."https://$gl_host/".insteadOf "git@$gl_name:"
+    gosu appuser git config --global --add url."https://$gl_host/".insteadOf "ssh://git@$gl_name/"
   else
-    echo "WARNING: GITLAB_HOST '$gl_host' is not a plain hostname; skipping GitLab git setup" >&2
+    echo "WARNING: GITLAB_HOST '$gl_host' is not a hostname (optionally with :port); skipping GitLab git setup" >&2
   fi
 fi
 
