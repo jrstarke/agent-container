@@ -21,10 +21,6 @@ GitHub's published API/web/git IP ranges are always allowed (fetched live from `
 
 If you're unsure whether a domain is allowed, just try it rather than assuming.
 
-## Before Opening a Pull Request
-
-Before you open a PR for changes you made, run the `code-review` skill at **high** effort on them (for example `/code-review high`, on the branch's diff against its base) and deal with what it finds: fix real findings, and tell the user about any you decided not to fix and why. Open the PR after that, and say in its description that the review was done. Use a higher level (`max`, `ultra`) only if the user asks for one. If the skill isn't available in this session, say so rather than skipping the review silently.
-
 ## If You Need Something Else
 
 If a task needs a domain that isn't covered, don't try to work around the firewall silently — surface it to the user and pick one of these, depending on urgency:
@@ -55,6 +51,10 @@ Key skills:
 - **subagent-driven-development** - Task dispatch with review
 
 **Use**: `use skill tool to list skills` or `use skill tool to load superpowers/brainstorming`
+
+## Before Opening a Pull Request
+
+If you are running in Claude Code, run the `code-review` skill at **high** effort on your changes before you open a PR (invoke the Skill tool with `code-review` and args `high`, or `/code-review high`). It reviews the current diff, so commit your work and review the branch's changes against the branch it will merge into (usually `main`). Fix the real findings, then re-run the review if the fixes were substantial, so what you claim was reviewed is what you are opening. Tell the user about any finding you chose not to fix and why. Say in the PR description that the review was done. Use a higher level (`max`, `ultra`) only if the user asks for one. If the skill isn't available (other agents, or a session without it), say so and do a careful read of your own diff instead of skipping the review silently.
 
 A memory file is loaded automatically at the start of every session:
 
