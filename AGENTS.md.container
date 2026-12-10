@@ -13,7 +13,7 @@ You are running inside an isolated Docker container with restricted network acce
 
 The allowlist has two sources:
 
-- **Baked-in defaults** — see `DEFAULT_DOMAINS` in `/usr/local/bin/init-firewall.sh`. Currently includes things like the npm registry, Anthropic's API, opencode.ai, sentry.io, nodejs.org, and a few Google API hosts.
+- **Baked-in defaults** — see `DEFAULT_DOMAINS` in `/usr/local/bin/init-firewall.sh`. Currently includes things like the npm registry, Anthropic's API, opencode.ai, sentry.io, nodejs.org, gitlab.com (the `glab` CLI is installed; self-hosted GitLab needs its own entry below), and a few Google API hosts.
 - **Project-specific extras** — `/workspace/allowed-domains`, one domain per line. This is the supported way a project extends access, and is read fresh each time the firewall initializes.
 - **Local-only extras** — `/workspace/allowed-domains.local`, same format, but gitignored — for a host/user-specific domain (e.g. a private API gateway) that shouldn't be committed.
 

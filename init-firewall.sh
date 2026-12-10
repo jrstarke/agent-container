@@ -22,6 +22,7 @@ oauth2.googleapis.com
 www.googleapis.com
 lh3.googleusercontent.com
 models.dev
+gitlab.com
 "
 
 DOCKER_DNS_RULES=$(iptables-save -t nat | grep "127\.0\.0\.11" || true)
