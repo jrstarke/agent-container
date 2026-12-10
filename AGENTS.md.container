@@ -7,15 +7,16 @@ You are running inside an isolated Docker container with restricted network acce
 - **Network**: Outbound connections are dropped by default. Only explicitly allowlisted domains/IP ranges are reachable — everything else fails fast (connection refused/rejected), by design.
 - **Filesystem**: Only `/workspace` is mounted from the host. Other host directories are not visible here.
 - **Privileges**: Running as `appuser` in usermode. No sudo.
-- **Published port**: exactly one port is reachable from the host, given in `$PUBLISH_PORT` (a random port in 49152–65535, different on every run). To serve something the user can open — a dev server, preview, OAuth callback — listen on `0.0.0.0:$PUBLISH_PORT`, not `127.0.0.1` (loopback inside the container isn't reachable through Docker's port forwarding), and tell the user the URL `http://localhost:$PUBLISH_PORT`. No other port is published.
+- **Published port**: exactly one port is reachable from the host, given in `$PUBLISH_PORT` (a random port in 49152–65535, different on every run). To serve something the user can open — a dev server, preview, OAuth callback — listen on `0.0.0.0:$PUBLISH_PORT`, not `127.0.0.1` (loopback inside the container isn't reachable through Docker's port forwarding), and tell the user the URL `http://localhost:$PUBLISH_PORT`. If `$PUBLISH_URL` is set, give the user that URL instead of the localhost one (still listen on `0.0.0.0:$PUBLISH_PORT`). If it is unset, use the localhost URL as above. No other port is published.
 
 ## Allowed Domains
 
-The allowlist has two sources:
+The allowlist has these sources:
 
 - **Baked-in defaults** — see `DEFAULT_DOMAINS` in `/usr/local/bin/init-firewall.sh`. Currently includes things like the npm registry, Anthropic's API, opencode.ai, sentry.io, nodejs.org, gitlab.com (the `glab` CLI is installed; self-hosted GitLab needs its own entry below), and a few Google API hosts.
 - **Project-specific extras** — `/workspace/allowed-domains`, one domain per line. This is the supported way a project extends access, and is read fresh each time the firewall initializes.
 - **Local-only extras** — `/workspace/allowed-domains.local`, same format, but gitignored — for a host/user-specific domain (e.g. a private API gateway) that shouldn't be committed.
+- **Deployment extras** — the `EXTRA_ALLOWED_DOMAINS` environment variable (comma- or space-separated), set by whoever launches the container (e.g. a Pod spec). Read at firewall init like the files above. Where a launcher sets it, prefer asking the user to change that launcher config over editing `/workspace/allowed-domains`.
 
 GitHub's published API/web/git IP ranges are always allowed (fetched live from `api.github.com/meta` at startup), and the host's local network plus `host.docker.internal` are reachable too.
 
@@ -29,12 +30,19 @@ Before you open a PR for changes you made, run the `code-review` skill at **high
 
 If a task needs a domain that isn't covered, don't try to work around the firewall silently — surface it to the user and pick one of these, depending on urgency:
 
-- **Right now, this session (temporary)**: **do not run this yourself.** Changing firewall state on a running system from inside the very container that firewall is meant to constrain is not a decision to make unilaterally — always tell the user what domain you need and why, and give them the command to run themselves. This holds *even if* the sandbox was launched with `--mount-docker-socket`, which mounts the Docker socket into the container and puts `appuser` in the `docker` group — making self-execution technically possible does not make it your call. Hand the user this command to run on the host, filled in with this container's ID (the output of `hostname`) and the real domain(s):
-  ```bash
-  docker exec --user root <container-id> allow-domain new-domain.com
-  ```
-  `allow-domain` adds the domain's current IPs to the firewall and registers it with the container's dnsmasq resolver, so IPs it rotates to later (CDNs) keep working too. A domain also covers its subdomains (`example.com` includes `www.example.com`), so there's no need to list them separately. This only lasts until the container restarts. The Docker socket is **not** mounted by default — check `docker ps` (or `ls /var/run/docker.sock`) before assuming it's there; if it's missing, tell the user this route needs the sandbox restarted with `--mount-docker-socket`.
-- **Going forward (persistent)**: add the domain to `/workspace/allowed-domains`, one per line. This is the supported long-term fix and takes effect on the next container start — ask the user to confirm before you edit it, since it's a standing change to the project's network policy, not just this session.
+- **Right now, this session (temporary)**: **do not run this yourself.** Changing firewall state on a running system from inside the very container that firewall is meant to constrain is not a decision to make unilaterally — always tell the user what domain you need and why, and give them the command to run themselves. This holds *even if* the sandbox was launched with `--mount-docker-socket`, which mounts the Docker socket into the container and puts `appuser` in the `docker` group — making self-execution technically possible does not make it your call. Hand the user the command for where you are running, filled in with the real domain(s). `hostname` is this container's ID under Docker, or this Pod's name under Kubernetes:
+  - **Under Docker** (`$KUBERNETES_SERVICE_HOST` is unset): run on the host, with this container's ID (the output of `hostname`):
+    ```bash
+    docker exec --user root <container-id> allow-domain new-domain.com
+    ```
+    The Docker socket is **not** mounted by default — check `docker ps` (or `ls /var/run/docker.sock`) before assuming it's there; if it's missing, tell the user this route needs the sandbox restarted with `--mount-docker-socket`.
+  - **Under Kubernetes** (`$KUBERNETES_SERVICE_HOST` is set, as in a collie session Pod): there is no Docker here. Give the user a `kubectl` command, with the Pod name from `hostname` and the namespace from `$POD_NAMESPACE` (if that is unset, say the namespace is a placeholder for them to fill in). Name the container with `-c app`, because the Pod may also have a sidecar:
+    ```bash
+    kubectl -n <namespace> exec <pod-name> -c app -- allow-domain new-domain.com
+    ```
+
+  `allow-domain` adds the domain's current IPs to the firewall and registers it with the container's dnsmasq resolver, so IPs it rotates to later (CDNs) keep working too. A domain also covers its subdomains (`example.com` includes `www.example.com`), so there's no need to list them separately. This only lasts until the container (or Pod) restarts.
+- **Going forward (persistent)**: add the domain to `/workspace/allowed-domains`, one per line. This is the supported long-term fix and takes effect on the next container start — ask the user to confirm before you edit it, since it's a standing change to the project's network policy, not just this session. Under Kubernetes the launcher may also set `EXTRA_ALLOWED_DOMAINS` on the Pod (for collie sessions, from collie's `COLLIE_SESSION_EXTRA_ALLOWED_DOMAINS`); a domain every session needs belongs there, so suggest that change to the user instead of a per-session file.
 
 The container has asdf for version management. Install runtimes (node, python, etc.) with:
 

@@ -9,6 +9,27 @@ fi
 
 IFS=$'\n\t'
 
+# SIDECAR_EGRESS_UID (optional) names a same-Pod sidecar whose outbound tcp/443
+# is exempted from the firewall below. It must be a plain numeric uid other than
+# root and the agent's own user, or the exemption would open the firewall to the
+# agent. Validated here, before any firewall state is touched, so a bad value
+# fails fast.
+validate_sidecar_egress_uid() {
+    local uid="${SIDECAR_EGRESS_UID:-}" appuser_uid
+    if [ -z "$uid" ]; then
+        return 0
+    fi
+    appuser_uid=$(id -u appuser)
+    if [[ ! "$uid" =~ ^[0-9]{1,10}$ ]] \
+        || [ "$uid" -eq 0 ] \
+        || [ "$uid" -gt 4294967294 ] \
+        || [ "$uid" -eq "$appuser_uid" ]; then
+        echo "ERROR: SIDECAR_EGRESS_UID must be a numeric uid other than 0 and appuser ($appuser_uid), got '$uid'" >&2
+        return 1
+    fi
+}
+validate_sidecar_egress_uid || exit 1
+
 DEFAULT_DOMAINS="
 registry.npmjs.org
 api.anthropic.com
@@ -79,8 +100,35 @@ done < <(echo "$gh_ranges" | jq -r '.web + .api + .git | unique | .[]')
 
 ALL_DOMAINS=""
 
+# Reads domains one per line from stdin: trims whitespace, skips blank and
+# #-comment lines, and rejects anything that isn't a plain hostname. Every
+# domain source goes through this, because each entry is written into the
+# dnsmasq config below (a stray newline, '/' or '=' there would inject
+# directives into a root-run daemon). Bare IPv4 literals are rejected too:
+# they aren't domains and would fail the dig below.
 collect_domains() {
-    grep -v '^[[:space:]]*$' | grep -v '^[[:space:]]*#' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | grep -v '^$'
+    local line
+    while IFS= read -r line || [ -n "$line" ]; do
+        line="${line#"${line%%[![:space:]]*}"}"
+        line="${line%"${line##*[![:space:]]}"}"
+        if [ -z "$line" ]; then
+            continue
+        fi
+        case "$line" in \#*) continue ;; esac
+        if [[ ! "$line" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ ]] \
+            || [[ "$line" == *..* ]] \
+            || [[ "$line" =~ ^[0-9.]+$ ]]; then
+            echo "ERROR: invalid domain '$line'" >&2
+            return 1
+        fi
+        printf '%s\n' "$line"
+    done
+}
+
+# EXTRA_ALLOWED_DOMAINS style input (comma and/or any whitespace separated) in
+# $1 -> one validated domain per line.
+parse_extra_domains() {
+    printf '%s\n' "$1" | tr -s '[:space:],' '\n' | collect_domains
 }
 
 echo "Starting with default domains:"
@@ -109,6 +157,20 @@ if [ -f "/workspace/allowed-domains.local" ]; then
     if [ -n "$LOCAL_DOMAINS" ]; then
         ALL_DOMAINS="$ALL_DOMAINS
 $LOCAL_DOMAINS"
+    fi
+fi
+
+# EXTRA_ALLOWED_DOMAINS: comma- or whitespace-separated domains from the
+# container's environment (e.g. set in a Pod spec), for deployment-specific
+# access without baking domains into the image.
+if [ -n "${EXTRA_ALLOWED_DOMAINS:-}" ]; then
+    echo "Reading extra allowed domains from EXTRA_ALLOWED_DOMAINS"
+    EXTRA_DOMAINS=$(parse_extra_domains "$EXTRA_ALLOWED_DOMAINS") || {
+        echo "ERROR: invalid EXTRA_ALLOWED_DOMAINS"; exit 1; }
+    echo "Extra domains read: $EXTRA_DOMAINS"
+    if [ -n "$EXTRA_DOMAINS" ]; then
+        ALL_DOMAINS="$ALL_DOMAINS
+$EXTRA_DOMAINS"
     fi
 fi
 
@@ -227,6 +289,15 @@ iptables -A INPUT -m state --state ESTABLISHED,RELATED -j ACCEPT
 iptables -A OUTPUT -m state --state ESTABLISHED,RELATED -j ACCEPT
 
 iptables -A OUTPUT -m set --match-set allowed-domains dst -j ACCEPT
+
+# Optional egress exemption for a same-Pod sidecar (e.g. Tailscale), which
+# shares this network namespace and so is subject to these rules, but dials
+# IPs the allowlist can't know (DERP relays by IP, ACME/Let's Encrypt). Only
+# its outbound tcp/443 is exempted; the uid was validated at the top.
+if [ -n "${SIDECAR_EGRESS_UID:-}" ]; then
+    echo "Allowing tcp/443 egress for sidecar uid $SIDECAR_EGRESS_UID"
+    iptables -A OUTPUT -p tcp --dport 443 -m owner --uid-owner "$SIDECAR_EGRESS_UID" -j ACCEPT
+fi
 
 iptables -A OUTPUT -j REJECT --reject-with icmp-admin-prohibited
 
