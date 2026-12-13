@@ -31,21 +31,37 @@ HOST_TZ="${TZ:-$(readlink /etc/localtime 2>/dev/null | sed -n 's|.*/zoneinfo/||p
 #   security add-generic-password -U -s agent-container-github-token -a "$USER" -w
 # Agents in the container run without permission prompts and can read it, so
 # scope it to what you're happy for them to do.
-resolve_gh_token() {
+resolve_gh_token() {  # sets GH_TOKEN and GH_TOKEN_SOURCE
+  GH_TOKEN_SOURCE="none"
   if [ -n "${GH_TOKEN:-}" ]; then
-    printf '%s' "$GH_TOKEN"
-  elif [ "$(uname)" = Darwin ]; then
-    security find-generic-password -s agent-container-github-token -w 2>/dev/null || true
+    GH_TOKEN_SOURCE="host GH_TOKEN"
+    return 0
   fi
+  GH_TOKEN=""
+  [ "$(uname)" = Darwin ] || return 0
+  local token rc=0
+  token="$(security find-generic-password -s agent-container-github-token -w 2>/dev/null)" || rc=$?
+  if [ "$rc" = 44 ]; then  # errSecItemNotFound: no item stored
+    return 0
+  elif [ "$rc" != 0 ]; then
+    echo "Couldn't read Keychain item agent-container-github-token (security exit $rc: keychain locked or access denied?); starting without a GitHub token" >&2
+    return 0
+  fi
+  # security prints the secret as hex when it has a non-printable byte (e.g. a
+  # pasted trailing newline). Real tokens contain '_', so all-hex means that.
+  if [[ "$token" =~ ^[0-9a-f]+$ ]]; then
+    echo "Keychain item agent-container-github-token came back hex-encoded (stored with a newline or other control character?); re-store it with the security add-generic-password command in run.sh. Starting without a GitHub token" >&2
+    return 0
+  fi
+  GH_TOKEN="$token"
+  GH_TOKEN_SOURCE="macOS Keychain (agent-container-github-token)"
 }
-GH_TOKEN_SOURCE="none"
-[ -n "${GH_TOKEN:-}" ] && GH_TOKEN_SOURCE="host GH_TOKEN"
-GH_TOKEN="$(resolve_gh_token)"
-[ "$GH_TOKEN_SOURCE" = none ] && [ -n "$GH_TOKEN" ] && GH_TOKEN_SOURCE="macOS Keychain (agent-container-github-token)"
+resolve_gh_token
 GH_TOKEN_ARGS=()
 if [ -n "$GH_TOKEN" ]; then
   # Value-less -e: docker copies it from this (exported) env, so the token
-  # never shows up in the docker command line or `ps`.
+  # stays out of the docker command line and `ps`. It is still in the
+  # container's env, so `docker inspect` shows it to anyone with daemon access.
   export GH_TOKEN
   GH_TOKEN_ARGS=(-e GH_TOKEN)
 fi
