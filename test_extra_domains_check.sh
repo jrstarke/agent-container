@@ -43,6 +43,12 @@ done
 merge=$(grep -nF 'parse_extra_domains "$EXTRA_ALLOWED_DOMAINS"' "$fw" | head -1 | cut -d: -f1)
 compute=$(grep -nF 'DOMAINS=$(echo "$ALL_DOMAINS" | sort -u)' "$fw" | head -1 | cut -d: -f1)
 [ -n "$merge" ] && [ -n "$compute" ] && [ "$merge" -lt "$compute" ] && ok "env domains merged before DOMAINS is computed" || bad "merge order"
-n=$(grep -c '| collect_domains' "$fw" || true)
-[ "$n" -ge 3 ] && ok "all sources pass through collect_domains" || bad "all sources pass through collect_domains ($n)"
+for src in 'cat /workspace/allowed-domains | collect_domains' 'cat /workspace/allowed-domains.local | collect_domains'; do
+  grep -qF -- "$src" "$fw" && ok "validated source: $src" || bad "validated source: $src"
+done
+grep -qF "parse_extra_domains()" "$fw" && sed -n '/^parse_extra_domains() {/,/^}/p' "$fw" | grep -qF "| collect_domains" \
+  && ok "EXTRA_ALLOWED_DOMAINS passes through collect_domains" || bad "EXTRA_ALLOWED_DOMAINS passes through collect_domains"
+for f in allowed-domains allowed-domains.local; do
+  grep -qF "ERROR: invalid entry in /workspace/$f\"" "$fw" && ok "invalid $f names the file" || bad "invalid $f names the file"
+done
 exit $fail

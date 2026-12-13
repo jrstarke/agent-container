@@ -41,6 +41,7 @@ If a task needs a domain that isn't covered, don't try to work around the firewa
     ```bash
     kubectl -n <namespace> exec <pod-name> -c app -- allow-domain new-domain.com
     ```
+    This needs the app container to run as root (it does by default). If the Pod sets `runAsUser`, `allow-domain` will refuse; tell the user instead of trying another route.
 
   `allow-domain` adds the domain's current IPs to the firewall and registers it with the container's dnsmasq resolver, so IPs it rotates to later (CDNs) keep working too. A domain also covers its subdomains (`example.com` includes `www.example.com`), so there's no need to list them separately. This only lasts until the container (or Pod) restarts.
 - **Going forward (persistent)**: add the domain to `/workspace/allowed-domains`, one per line. This is the supported long-term fix and takes effect on the next container start — ask the user to confirm before you edit it, since it's a standing change to the project's network policy, not just this session. Under Kubernetes the launcher may also set `EXTRA_ALLOWED_DOMAINS` on the Pod (for collie sessions, from collie's `COLLIE_SESSION_EXTRA_ALLOWED_DOMAINS`); a domain every session needs belongs there, so suggest that change to the user instead of a per-session file.

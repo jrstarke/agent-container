@@ -140,7 +140,8 @@ ALL_DOMAINS="$DEFAULT_DOMAINS"
 echo "Checking for project domains file: /workspace/allowed-domains"
 if [ -f "/workspace/allowed-domains" ]; then
     echo "Reading project allowed domains from /workspace/allowed-domains"
-    PROJECT_DOMAINS=$(cat /workspace/allowed-domains | collect_domains)
+    PROJECT_DOMAINS=$(cat /workspace/allowed-domains | collect_domains) \
+        || { echo "ERROR: invalid entry in /workspace/allowed-domains" >&2; exit 1; }
     echo "Project domains read: $PROJECT_DOMAINS"
     if [ -n "$PROJECT_DOMAINS" ]; then
         ALL_DOMAINS="$ALL_DOMAINS
@@ -154,7 +155,8 @@ fi
 echo "Checking for local domains file: /workspace/allowed-domains.local"
 if [ -f "/workspace/allowed-domains.local" ]; then
     echo "Reading local allowed domains from /workspace/allowed-domains.local"
-    LOCAL_DOMAINS=$(cat /workspace/allowed-domains.local | collect_domains)
+    LOCAL_DOMAINS=$(cat /workspace/allowed-domains.local | collect_domains) \
+        || { echo "ERROR: invalid entry in /workspace/allowed-domains.local" >&2; exit 1; }
     echo "Local domains read: $LOCAL_DOMAINS"
     if [ -n "$LOCAL_DOMAINS" ]; then
         ALL_DOMAINS="$ALL_DOMAINS

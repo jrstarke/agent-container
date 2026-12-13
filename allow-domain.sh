@@ -2,6 +2,8 @@
 # allow-domain DOMAIN... — allow extra domains through the firewall for the
 # rest of this container's life. Run as root from the host:
 #   docker exec --user root <container-id> allow-domain example.com
+# or, under Kubernetes (the app container must run as root, as it does by default):
+#   kubectl -n <namespace> exec <pod> -c app -- allow-domain example.com
 #
 # For each domain: adds an ipset= line to dnsmasq's config (so IPs the domain
 # rotates to later are allowed when it's looked up — see init-firewall.sh)
@@ -18,7 +20,7 @@ CONF=${ALLOW_DOMAIN_CONF:-/etc/dnsmasq.d/allowed-domains.conf}
 PIDFILE=${ALLOW_DOMAIN_PIDFILE:-/run/dnsmasq-allowed-domains.pid}
 
 if [ "$(id -u)" != 0 ] && [ "${ALLOW_DOMAIN_ALLOW_NONROOT:-}" != 1 ]; then
-  echo "allow-domain must run as root: docker exec --user root <container-id> allow-domain DOMAIN..." >&2
+  echo "allow-domain must run as root: docker exec --user root <container-id> allow-domain DOMAIN... (Kubernetes: kubectl -n <namespace> exec <pod> -c app -- allow-domain DOMAIN..., if the container runs as root)" >&2
   exit 1
 fi
 [ $# -ge 1 ] || { echo "usage: allow-domain DOMAIN..." >&2; exit 2; }
