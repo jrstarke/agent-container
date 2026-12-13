@@ -24,47 +24,70 @@ GIT_USER_EMAIL=$(git config --global user.email 2>/dev/null || echo "")
 # symlink (…/zoneinfo/America/Edmonton on both macOS and Linux).
 HOST_TZ="${TZ:-$(readlink /etc/localtime 2>/dev/null | sed -n 's|.*/zoneinfo/||p')}"
 
-# GitHub token for gh and git-over-HTTPS inside the container. A GH_TOKEN
-# already in the host env wins; otherwise, on macOS, it's read from a
-# dedicated Keychain item (deliberately not gh's own login, which is a broad
-# OAuth token — use a fine-grained, repo-scoped token here). To store one:
+# Tokens for gh/glab and git-over-HTTPS inside the container. A token already
+# in the host env wins; otherwise, on macOS, it's read from a dedicated
+# Keychain item. To store them:
 #   security add-generic-password -U -s agent-container-github-token -a "$USER" -w
-# Agents in the container run without permission prompts and can read it, so
-# scope it to what you're happy for them to do.
-resolve_gh_token() {  # sets GH_TOKEN and GH_TOKEN_SOURCE
-  GH_TOKEN_SOURCE="none"
-  if [ -n "${GH_TOKEN:-}" ]; then
-    GH_TOKEN_SOURCE="host GH_TOKEN"
+#   security add-generic-password -U -s agent-container-gitlab-token -a "$USER" -w
+# Agents in the container run without permission prompts and can read them,
+# so scope each to what you're happy for them to do: for GitHub, a
+# fine-grained, repo-scoped token (deliberately not gh's own login, which is a
+# broad OAuth token); for GitLab, a project or group access token, or a PAT
+# limited to read/write_repository (plus api only if glab should open MRs).
+# For a self-hosted GitLab, also set GITLAB_HOST on the host (it's passed
+# through below) and allowlist that host in the firewall. The one GitLab
+# Keychain item goes to whichever host that is, so keep it matching.
+
+# security -w prints the secret as hex when it has a non-printable byte (e.g.
+# a pasted trailing newline). A real token can be all-hex too (GitLab OAuth
+# tokens are), so only call it encoded if every byte it decodes to is
+# printable text or whitespace, which random hex essentially never is.
+looks_hex_encoded() {
+  local s=$1 i b
+  [[ "$s" =~ ^([0-9a-f]{2})+$ ]] || return 1
+  for ((i = 0; i < ${#s}; i += 2)); do
+    b=$((16#${s:i:2}))
+    [ "$b" -eq 9 ] || [ "$b" -eq 10 ] || [ "$b" -eq 13 ] ||
+      { [ "$b" -ge 32 ] && [ "$b" -le 126 ]; } || return 1
+  done
+}
+
+resolve_token() {  # resolve_token VAR KEYCHAIN_ITEM LABEL: sets VAR and VAR_SOURCE
+  local var=$1 item=$2 label=$3
+  printf -v "${var}_SOURCE" none
+  if [ -n "${!var:-}" ]; then
+    printf -v "${var}_SOURCE" "host %s" "$var"
     return 0
   fi
-  GH_TOKEN=""
+  printf -v "$var" ""
   [ "$(uname)" = Darwin ] || return 0
   local token rc=0
-  token="$(security find-generic-password -s agent-container-github-token -w 2>/dev/null)" || rc=$?
+  token="$(security find-generic-password -s "$item" -w 2>/dev/null)" || rc=$?
   if [ "$rc" = 44 ]; then  # errSecItemNotFound: no item stored
     return 0
   elif [ "$rc" != 0 ]; then
-    echo "Couldn't read Keychain item agent-container-github-token (security exit $rc: keychain locked or access denied?); starting without a GitHub token" >&2
+    echo "Couldn't read Keychain item $item (security exit $rc: keychain locked or access denied?); starting without a $label token" >&2
     return 0
   fi
-  # security prints the secret as hex when it has a non-printable byte (e.g. a
-  # pasted trailing newline). Real tokens contain '_', so all-hex means that.
-  if [[ "$token" =~ ^[0-9a-f]+$ ]]; then
-    echo "Keychain item agent-container-github-token came back hex-encoded (stored with a newline or other control character?); re-store it with the security add-generic-password command in run.sh. Starting without a GitHub token" >&2
+  if looks_hex_encoded "$token"; then
+    echo "Keychain item $item came back hex-encoded (stored with a newline or other control character?); re-store it with the security add-generic-password command in run.sh. Starting without a $label token" >&2
     return 0
   fi
-  GH_TOKEN="$token"
-  GH_TOKEN_SOURCE="macOS Keychain (agent-container-github-token)"
+  printf -v "$var" %s "$token"
+  printf -v "${var}_SOURCE" "macOS Keychain (%s)" "$item"
 }
-resolve_gh_token
-GH_TOKEN_ARGS=()
-if [ -n "$GH_TOKEN" ]; then
-  # Value-less -e: docker copies it from this (exported) env, so the token
-  # stays out of the docker command line and `ps`. It is still in the
-  # container's env, so `docker inspect` shows it to anyone with daemon access.
-  export GH_TOKEN
-  GH_TOKEN_ARGS=(-e GH_TOKEN)
-fi
+resolve_token GH_TOKEN agent-container-github-token GitHub
+resolve_token GITLAB_TOKEN agent-container-gitlab-token GitLab
+# Value-less -e: docker copies each from this (exported) env, so the tokens
+# stay out of the docker command line and `ps`. They are still in the
+# container's env, so `docker inspect` shows them to anyone with daemon access.
+TOKEN_ARGS=()
+for var in GH_TOKEN GITLAB_TOKEN; do
+  if [ -n "${!var}" ]; then
+    export "$var"
+    TOKEN_ARGS+=(-e "$var")
+  fi
+done
 
 echo "=== Building agent container ==="
 docker build -t agent-container "$SCRIPT_DIR"
@@ -96,6 +119,11 @@ migrate_volume opencode-sandbox-claude-config agent-container-claude-config
 echo "=== Running agent container ==="
 echo "Workspace: $WORKSPACE_DIR"
 echo "GitHub token: $GH_TOKEN_SOURCE"
+gitlab_for=""
+if [ -n "$GITLAB_TOKEN" ] && [ -n "${GITLAB_HOST:-}" ]; then
+  gitlab_for=" (for GITLAB_HOST $GITLAB_HOST)"
+fi
+echo "GitLab token: $GITLAB_TOKEN_SOURCE$gitlab_for"
 # agent-container-claude-config holds the whole ~/.claude dir, but only the
 # OAuth credentials in it are actually meant to survive across runs.
 # entrypoint.sh re-seeds CLAUDE.md/settings.json/plugins from the image and
@@ -148,7 +176,8 @@ docker run -it --rm \
   -e TENSORZERO_BASE_URL="${TENSORZERO_BASE_URL:-}" \
   -e PUBLISH_PORT="$PUBLISH_PORT" \
   ${HOST_TZ:+-e TZ="$HOST_TZ"} \
-  "${GH_TOKEN_ARGS[@]}" \
+  "${TOKEN_ARGS[@]}" \
+  ${GITLAB_HOST:+-e GITLAB_HOST="$GITLAB_HOST"} \
   -w /workspace \
   agent-container \
   "$@"

@@ -30,7 +30,7 @@
 - **test_dnsmasq_ipset_sync.sh** – Static checks that `init-firewall.sh` runs dnsmasq (loopback-only, with a watchdog) to keep the `allowed-domains` ipset in sync as CDN IPs rotate.
 - **test_allow_domain.sh** – Runs `allow-domain.sh` against stub dig/ipset and a fake daemonizing dnsmasq; checks config update, IP seeding, restart with original args, input validation, and wiring.
 - **test_pr_image_push_check.sh** – Static check that `docker.yml` publishes `sha-<head>` images for same-repo pull requests (built from the PR head) but keeps fork PRs build-only.
-- **test_gh_token_check.sh** – Checks `run.sh` takes `GH_TOKEN` from the host env, else the macOS Keychain item `agent-container-github-token`, and passes it to docker without exposing it (the entrypoint's git wiring is covered by `test/gh_token_git_test.sh`).
+- **test_token_check.sh** – Checks `run.sh` takes `GH_TOKEN` / `GITLAB_TOKEN` from the host env, else the macOS Keychain items `agent-container-github-token` / `agent-container-gitlab-token`, and passes them to docker without exposing them, plus that a host `GITLAB_HOST` is passed through (the entrypoint's git wiring is covered by `test/gh_token_git_test.sh` and `test/gitlab_token_git_test.sh`).
 - **test/** – Container smoke tests (e.g. verifying the `claude` binary works).
 - **AGENTS.md** – This high-level description of the workspace layout.
 
