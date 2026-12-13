@@ -20,7 +20,9 @@ validate_sidecar_egress_uid() {
         return 0
     fi
     appuser_uid=$(id -u appuser)
-    if [[ ! "$uid" =~ ^[0-9]{1,10}$ ]] \
+    # No leading zeros: iptables parses --uid-owner with base 0, so 01750 is octal (= 1000,
+    # appuser) there but decimal 1750 in the comparisons below.
+    if [[ ! "$uid" =~ ^(0|[1-9][0-9]{0,9})$ ]] \
         || [ "$uid" -eq 0 ] \
         || [ "$uid" -gt 4294967294 ] \
         || [ "$uid" -eq "$appuser_uid" ]; then

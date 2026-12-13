@@ -22,7 +22,9 @@ for good in 65532 1001 2000; do
 done
 [ "$(SIDECAR_EGRESS_UID="" bash -c 'id() { echo 1000; }; source "$1"; validate_sidecar_egress_uid && echo accept || echo reject' _ "$fn")" = accept ] \
   && ok "unset/empty is a no-op" || bad "unset/empty is a no-op"
-for evil in 0 00 1000 01000 abc -1 '12 34' 99999999999 4294967295 '1;0' ' 65532'; do
+# Leading zeros: iptables parses --uid-owner with base 0, so 01750 is octal = 1000 (appuser)
+# while bash compares it as decimal 1750. Reject any leading zero, and hex.
+for evil in 0 00 1000 01000 01750 010 065532 0x3e8 abc -1 '12 34' 99999999999 4294967295 '1;0' ' 65532'; do
   [ "$(guard "$evil")" = reject ] && ok "rejects '$evil'" || bad "rejects '$evil'"
 done
 
