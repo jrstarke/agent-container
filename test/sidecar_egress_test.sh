@@ -3,7 +3,7 @@ set -euo pipefail
 # Behavioural check of init-firewall.sh's SIDECAR_EGRESS_UID guard (the real
 # validate_sidecar_egress_uid function, with `id` stubbed) plus static checks
 # that the exemption is validated up front and its rule precedes the final REJECT.
-cd "$(dirname "${BASH_SOURCE[0]}")"
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
 fw=init-firewall.sh
 fail=0
 ok()  { echo "PASS: $1"; }

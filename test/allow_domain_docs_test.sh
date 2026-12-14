@@ -2,7 +2,7 @@
 set -euo pipefail
 # Static check that AGENTS.md.container tells agents how to ask for a domain
 # under both Docker and Kubernetes (session Pods have no Docker).
-cd "$(dirname "${BASH_SOURCE[0]}")"
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
 doc=AGENTS.md.container
 fail=0
 check() {

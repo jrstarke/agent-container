@@ -3,7 +3,7 @@ set -euo pipefail
 # Runs init-firewall.sh's real collect_domains / parse_extra_domains (extracted
 # from the script, not re-implemented) against valid and hostile input, for
 # every domain source: files (stdin) and EXTRA_ALLOWED_DOMAINS.
-cd "$(dirname "${BASH_SOURCE[0]}")"
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
 fw=init-firewall.sh
 fail=0
 ok()  { echo "PASS: $1"; }
