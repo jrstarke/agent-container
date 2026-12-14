@@ -37,7 +37,7 @@
 - **test/sidecar_egress_test.sh** – Runs the real `validate_sidecar_egress_uid` guard (with `id` stubbed) and statically checks it runs before the firewall is flushed and the exemption precedes the final REJECT.
 - **test/publish_url_docs_test.sh** – Static check that `AGENTS.md.container` tells agents to share `$PUBLISH_URL` when set, keeping the `http://localhost:$PUBLISH_PORT` fallback and the `0.0.0.0:$PUBLISH_PORT` bind.
 - **test/allow_domain_docs_test.sh** – Static check that `AGENTS.md.container` gives agents both the `docker exec` and the `kubectl exec -c app` form of the allow-domain command, chosen by `$KUBERNETES_SERVICE_HOST`.
-- **test/** – Container smoke tests (e.g. verifying the `claude` binary works).
+- **test/** – Tests that CI runs (`test/*_test.sh`): container smoke tests (e.g. verifying the `claude` binary works) plus static/unit checks. Root-level `test_*.sh` scripts are not run by CI.
 - **AGENTS.md** – This high-level description of the workspace layout.
 
 Feel free to extend or modify this overview as the project evolves.
