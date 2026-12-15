@@ -3,6 +3,8 @@
 - **init-firewall.sh** – Bash script that sets up iptables/ipset firewall rules and resolves allowed domains.
 - **allowed-domains** – Optional file where project-specific domains can be listed to extend the default list.
 - **allowed-domains.local** – Gitignored counterpart for host/user-specific domains that shouldn't be committed.
+- **EXTRA_ALLOWED_DOMAINS** – Environment variable (comma/whitespace-separated hostnames) merged into the allowlist at firewall init; every domain source is validated as a hostname before it reaches the dnsmasq config.
+- **SIDECAR_EGRESS_UID** – Environment variable naming a same-Pod sidecar's numeric uid; its outbound tcp/443 is exempted from the firewall (never root or appuser).
 - **run.sh** – Helper script used to rebuild the container when changes are made.
 - **Dockerfile** – Docker build instructions for the sandbox image.
 - **entrypoint.sh** – Container entrypoint that prepares the environment before execution.
@@ -31,7 +33,11 @@
 - **test_allow_domain.sh** – Runs `allow-domain.sh` against stub dig/ipset and a fake daemonizing dnsmasq; checks config update, IP seeding, restart with original args, input validation, and wiring.
 - **test_pr_image_push_check.sh** – Static check that `docker.yml` publishes `sha-<head>` images for same-repo pull requests (built from the PR head) but keeps fork PRs build-only.
 - **test_gh_token_check.sh** – Checks `run.sh` takes `GH_TOKEN` from the host env, else the macOS Keychain item `agent-container-github-token`, and passes it to docker without exposing it (the entrypoint's git wiring is covered by `test/gh_token_git_test.sh`).
-- **test/** – Container smoke tests (e.g. verifying the `claude` binary works).
+- **test/extra_domains_test.sh** – Runs the real `collect_domains`/`parse_extra_domains` from `init-firewall.sh` against valid and hostile input for every domain source (files and `EXTRA_ALLOWED_DOMAINS`).
+- **test/sidecar_egress_test.sh** – Runs the real `validate_sidecar_egress_uid` guard (with `id` stubbed) and statically checks it runs before the firewall is flushed and the exemption precedes the final REJECT.
+- **test/publish_url_docs_test.sh** – Static check that `AGENTS.md.container` tells agents to share `$PUBLISH_URL` when set, keeping the `http://localhost:$PUBLISH_PORT` fallback and the `0.0.0.0:$PUBLISH_PORT` bind.
+- **test/allow_domain_docs_test.sh** – Static check that `AGENTS.md.container` gives agents both the `docker exec` and the `kubectl exec -c app` form of the allow-domain command, chosen by `$KUBERNETES_SERVICE_HOST`.
+- **test/** – Tests that CI runs (`test/*_test.sh`): container smoke tests (e.g. verifying the `claude` binary works) plus static/unit checks. Root-level `test_*.sh` scripts are not run by CI.
 - **AGENTS.md** – This high-level description of the workspace layout.
 
 Feel free to extend or modify this overview as the project evolves.
