@@ -28,6 +28,7 @@
 - **test_review_docs_check.sh** – Checks the container agent instructions ask for a `code-review` at high effort before opening a PR.
 - **test/gitlab_check_test.sh** – Checks `glab` is installed and `gitlab.com` is a default allowed domain.
 - **test/gitlab_token_git_test.sh** – Docker test: with `GITLAB_TOKEN` (and optional `GITLAB_HOST`) set, git gets the token via a credential helper and SSH-style remotes for that host resolve to HTTPS; nothing is configured without it.
+- **test/forgejo_token_git_test.sh** – Docker test: with `FORGEJO_TOKEN` and `FORGEJO_URL` set, git gets the token via a credential helper for exactly that scheme/host/port and nothing else; the token is not written to disk, and without both variables (or with an invalid URL) nothing is configured.
 - **test_statusline_check.sh** – Renders sample status line payloads through `statusline.sh` and checks the Dockerfile installs it as the Claude Code `statusLine`.
 - **test_dnsmasq_ipset_sync.sh** – Static checks that `init-firewall.sh` runs dnsmasq (loopback-only, with a watchdog) to keep the `allowed-domains` ipset in sync as CDN IPs rotate.
 - **test_allow_domain.sh** – Runs `allow-domain.sh` against stub dig/ipset and a fake daemonizing dnsmasq; checks config update, IP seeding, restart with original args, input validation, and wiring.
