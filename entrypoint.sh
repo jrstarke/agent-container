@@ -68,8 +68,12 @@ fi
 # Forgejo (or Gitea) over HTTP(S) with a token, for the in-cluster review gate
 # agents push branches to: git gets $FORGEJO_TOKEN from a credential helper at
 # use time (never written to disk), but only for the server named by
-# $FORGEJO_URL (scheme://host[:port], e.g. http://forgejo.forgejo.svc:3000).
-# Both must be set. The server must also be reachable (firewall allowlist).
+# $FORGEJO_URL (scheme://host[:port], e.g.
+# http://forgejo.forgejo.svc.cluster.local:3000). Both must be set. The server
+# must also be reachable (firewall allowlist), and under the firewall the
+# host must be fully qualified: init-firewall.sh points resolv.conf at
+# dnsmasq alone, which drops the cluster's DNS search domains. Use plain http
+# only for in-cluster servers: the token is sent as Basic auth.
 if [ -n "${FORGEJO_TOKEN:-}" ] && [ -n "${FORGEJO_URL:-}" ]; then
   fj_url="${FORGEJO_URL%/}"
   if [[ "$fj_url" =~ ^https?://[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?$ ]]; then
@@ -77,9 +81,10 @@ if [ -n "${FORGEJO_TOKEN:-}" ] && [ -n "${FORGEJO_URL:-}" ]; then
     # output when the variable is missing (e.g. a later exec that doesn't pass
     # it), so git falls through instead of sending a blank password.
     gosu appuser git config --global --replace-all credential."$fj_url".helper \
-      '!f() { if [ "$1" = get ] && [ -n "$FORGEJO_TOKEN" ]; then echo username=agent; echo "password=$FORGEJO_TOKEN"; fi; }; f'
+      '!f() { if [ "$1" = get ] && [ -n "$FORGEJO_TOKEN" ]; then printf "username=agent\npassword=%s\n" "$FORGEJO_TOKEN"; fi; }; f'
   else
-    echo "WARNING: FORGEJO_URL '$fj_url' is not scheme://host[:port]; skipping Forgejo git setup" >&2
+    # Don't echo the value: it may have been given with credentials in it.
+    echo "WARNING: FORGEJO_URL is not scheme://host[:port]; skipping Forgejo git setup" >&2
   fi
 fi
 
